@@ -11,7 +11,7 @@ namespace MTPConsole
 
         static void Main(string[] args)
         {
-            Console.WriteLine("MTPConsole v1.1.0");
+            Console.WriteLine("MTPConsole v1.2.0");
             if (args.Length > 0)
             {
                 MtpPlatform? platform = null;
