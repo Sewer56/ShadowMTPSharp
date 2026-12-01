@@ -35,16 +35,19 @@ namespace MTPConsole
                 Console.WriteLine("Example: MTPConsole.exe BkChaos.mtp BkLarva.mtp");
                 Console.WriteLine("\nRunning with no arguments registers the .mtp extension to allow double-clicking .mtp files for extraction");
 
-                try
+                if (OperatingSystem.IsWindows())
                 {
-                    var classesKey = Registry.CurrentUser.OpenSubKey("Software", true)?.OpenSubKey("Classes", true);
-                    var oneKey = classesKey.CreateSubKey(".mtp");
-                    string myExecutable = System.Diagnostics.Process.GetCurrentProcess().MainModule.FileName;
-                    string command = $"\"{myExecutable}\" \"%1\"";
-                    var commandKey = oneKey.CreateSubKey("shell\\Open\\command");
-                    commandKey.SetValue("", command);
+                    try
+                    {
+                        var classesKey = Registry.CurrentUser.OpenSubKey("Software", true)?.OpenSubKey("Classes", true);
+                        var oneKey = classesKey.CreateSubKey(".mtp");
+                        string myExecutable = System.Diagnostics.Process.GetCurrentProcess().MainModule.FileName;
+                        string command = $"\"{myExecutable}\" \"%1\"";
+                        var commandKey = oneKey.CreateSubKey("shell\\Open\\command");
+                        commandKey.SetValue("", command);
+                    }
+                    catch (Exception) { /* Might fail on Wine */ }
                 }
-                catch (Exception) { /* Might fail on Wine */ }
             }
         }
 
