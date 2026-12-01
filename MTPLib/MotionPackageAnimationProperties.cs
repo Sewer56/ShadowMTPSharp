@@ -1,17 +1,13 @@
 ﻿using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using MTPLib.Structs;
-using Reloaded.Messaging.Interfaces;
-using Reloaded.Messaging.Interfaces.Message;
-using Reloaded.Messaging.Serializer.SystemTextJson;
 
 namespace MTPLib
 {
-    public class MotionPackageAnimationProperties : ISerializable
+    public class MotionPackageAnimationProperties
     {
-        private static SystemTextJsonSerializer _serializer = new SystemTextJsonSerializer(new JsonSerializerOptions() { WriteIndented = true });
-
         /// <summary>
         /// Platform the package was extracted from.
         /// </summary>
@@ -40,11 +36,13 @@ namespace MTPLib
             }
         }
 
-        public static MotionPackageAnimationProperties FromJson(string filePath) => (MotionPackageAnimationProperties) Serializable.Deserialize<MotionPackageAnimationProperties>(File.ReadAllBytes(filePath));
-        public void ToJson(string filePath) => File.WriteAllBytes(filePath, Serializable.Serialize(this));
-        public byte[] ToJson() => Serializable.Serialize(this);
-
-        public ISerializer GetSerializer() => _serializer;
-        public ICompressor GetCompressor() => null;
+        public static MotionPackageAnimationProperties FromJson(string filePath) => JsonSerializer.Deserialize(File.ReadAllBytes(filePath), MotionPackageJsonContext.Default.MotionPackageAnimationProperties);
+        public void ToJson(string filePath) => File.WriteAllBytes(filePath, ToJson());
+        public byte[] ToJson() => JsonSerializer.SerializeToUtf8Bytes(this, MotionPackageJsonContext.Default.MotionPackageAnimationProperties);
     }
+
+    // AOT Gaming (So we can trim without breaking everything)
+    [JsonSourceGenerationOptions(WriteIndented = true)]
+    [JsonSerializable(typeof(MotionPackageAnimationProperties))]
+    internal partial class MotionPackageJsonContext : JsonSerializerContext { }
 }

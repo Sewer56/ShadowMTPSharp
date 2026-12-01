@@ -2,7 +2,7 @@ using System.Text.Json.Serialization;
 
 namespace MTPLib
 {
-    [JsonConverter(typeof(JsonStringEnumConverter))]
+    [JsonConverter(typeof(JsonStringEnumConverter<MtpPlatform>))]
     public enum MtpPlatform
     {
         GameCube,
