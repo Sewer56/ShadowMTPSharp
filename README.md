@@ -9,6 +9,11 @@ This is a simple library that allows you to import and export .MTP "MotionPackag
 
 ## Usage (Library)
 
+1. Download the nupkg from [releases](https://github.com/Sewer56/ShadowMTPSharp/releases) (or nuget if its uploaded there at some point).
+2. Use in your project.
+
+OR
+
 1. Add this git repository as a submodule.
 2. Add MTPLib to your solution.
 3. Add MTPLib as a project reference to your project.

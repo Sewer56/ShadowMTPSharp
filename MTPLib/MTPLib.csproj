@@ -7,6 +7,25 @@
 	<RollForward>LatestMajor</RollForward>
   </PropertyGroup>
 
+  <PropertyGroup>
+    <PackageId>ShadowMTPLib</PackageId>
+    <Title>ShadowMTPLib</Title>
+    <Authors>Sewer56</Authors>
+    <Description>Library for importing and exporting .MTP "MotionPackage" archives from Shadow the Hedgehog (GameCube and Xbox).</Description>
+    <PackageTags>shadow-the-hedgehog;mtp;motionpackage;modding</PackageTags>
+    <PackageProjectUrl>https://github.com/Sewer56/ShadowMTPSharp</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/Sewer56/ShadowMTPSharp</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="..\README.md" Pack="true" PackagePath="\" Visible="false" />
+  </ItemGroup>
+
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|AnyCPU'">
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
