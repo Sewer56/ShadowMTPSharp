@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+﻿using System;
 using MTPLib.Structs;
 using static MTPLib.Util.Equality;
 using String = MTPLib.Util.String;
@@ -37,50 +37,25 @@ namespace MTPLib
         /// <summary>
         /// Creates a managed animation entry given a native entry.
         /// </summary>
-        /// <param name="mtpFileAddress">Address of the first byte of the MTP file in memory.</param>
+        /// <param name="mtpFile">The entire MTP file.</param>
         /// <param name="entry">The native animation entry.</param>
-        public static unsafe ManagedAnimationEntry FromAnimationEntry(byte* mtpFileAddress, AnimationEntry entry)
+        /// <param name="platform">Platform of the MTP file.</param>
+        public static ManagedAnimationEntry FromAnimationEntry(ReadOnlySpan<byte> mtpFile, AnimationEntry entry, MtpPlatform platform)
         {
             var managedAnimationEntry = new ManagedAnimationEntry();
 
-            byte* fileNamePtr = entry.FileNamePtr + mtpFileAddress;
-            byte* fileDataPtr = entry.FileDataPtr + mtpFileAddress;
-            PropertyTuple* tuplePtr    = (PropertyTuple*) (entry.PropertyTuplePtr + mtpFileAddress);
-
             // Get File Name
-            managedAnimationEntry.FileName = String.Win1252Encoder.GetString(fileNamePtr, String.Strlen(fileNamePtr));
+            var fileName = mtpFile.Slice(entry.FileNamePtr);
+            managedAnimationEntry.FileName = String.Win1252Encoder.GetString(fileName.Slice(0, fileName.IndexOf((byte)0)).ToArray());
 
             // Get File Data
-            var header = MotionHeader.FromPointer(fileDataPtr);
-            // Manual copy from unmanaged pointer into managed byte[]
-            managedAnimationEntry._fileData = new byte[header.FileSize];
-            for (int i = 0; i < header.FileSize; i++)
-            {
-                managedAnimationEntry._fileData[i] = fileDataPtr[i];
-            }
+            var fileData = mtpFile.Slice(entry.FileDataPtr);
+            var header = MotionHeader.FromSpan(fileData);
+            managedAnimationEntry._fileData = fileData.Slice(0, header.FileSize).ToArray();
 
             // Get File Tuples
             if (entry.HasProperties)
-            {
-                var tuples = new List<PropertyTuple>(32);
-                PropertyTuple tuple;
-
-                void AddTuple()
-                {
-                    tuple = *tuplePtr;
-                    tuple.ReverseEndian();
-                    tuples.Add(tuple);
-                }
-
-                while (!tuplePtr->Equals(PropertyTuple.Terminator))
-                {
-                    AddTuple();
-                    tuplePtr++;
-                }
-
-                AddTuple();
-                managedAnimationEntry.Tuples = tuples.ToArray();
-            }
+                managedAnimationEntry.Tuples = PropertyTupleCodec.Read(mtpFile, entry.PropertyTuplePtr, platform.IsBigEndian());
 
             return managedAnimationEntry;
         }

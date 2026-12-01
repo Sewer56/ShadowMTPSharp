@@ -1,4 +1,6 @@
-﻿using Reloaded.Memory.Interfaces;
+﻿using System;
+using MTPLib.Util;
+using Reloaded.Memory.Interfaces;
 using Reloaded.Memory.Utilities;
 
 namespace MTPLib.Structs
@@ -25,6 +27,19 @@ namespace MTPLib.Structs
                 header.ReverseEndian();
 
             return header;
+        }
+
+        public static MotionHeader FromSpan(ReadOnlySpan<byte> data)
+        {
+            bool bigEndian = data[1] == 1;
+            return new MotionHeader
+            {
+                _unknown0   = data[0],
+                IsBigEndian = data[1],
+                _unknown1   = (short)EndianIO.ReadU16(data, 0x02, bigEndian),
+                _unknown2   = EndianIO.ReadI32(data, 0x04, bigEndian),
+                FileSize    = EndianIO.ReadI32(data, 0x08, bigEndian)
+            };
         }
 
         public void ReverseEndian()

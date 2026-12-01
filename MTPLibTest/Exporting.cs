@@ -1,6 +1,7 @@
 ﻿using System.IO;
 using MTPLib;
 using Xunit;
+using static MTPLibTest.TestDirectory;
 
 namespace MTPLibTest
 {
@@ -10,15 +11,6 @@ namespace MTPLibTest
         private string BkChaosDirectory => Path.GetFullPath("BkChaosExport");
         private string SuperShadowDirectory => Path.GetFullPath("SuperShadowExport");
         private string ShadowDirectory => Path.GetFullPath("ShadowExport");
-
-        private string InitializeDirectory(string directoryPath)
-        {
-            if (Directory.Exists(directoryPath))
-                Directory.Delete(directoryPath, true);
-
-            Directory.CreateDirectory(directoryPath);
-            return directoryPath;
-        }
 
         [Fact]
         public void ExportMulti()

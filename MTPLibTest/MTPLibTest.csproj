@@ -10,6 +10,7 @@
     <None Remove="Assets\BKLARVA.MTP" />
     <None Remove="Assets\SHADOW.MTP" />
     <None Remove="Assets\SUPERSHADOW.MTP" />
+    <None Remove="Assets\SHADOW_XBOX.MTP" />
   </ItemGroup>
 
   <ItemGroup>
@@ -23,6 +24,9 @@
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </Content>
     <Content Include="Assets\SUPERSHADOW.MTP">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Content>
+    <Content Include="Assets\SHADOW_XBOX.MTP">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </Content>
   </ItemGroup>

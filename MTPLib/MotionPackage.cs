@@ -2,10 +2,8 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Runtime.CompilerServices;
 using MTPLib.Structs;
-using Reloaded.Memory.Streams;
-using Reloaded.Memory.Utilities;
+using MTPLib.Util;
 using String = MTPLib.Util.String;
 
 namespace MTPLib
@@ -22,6 +20,11 @@ namespace MTPLib
         public MotionPackageHeader Header => MotionPackageHeader.FromPackage(this);
 
         /// <summary>
+        /// Platform the package is read from and written to.
+        /// </summary>
+        public MtpPlatform Platform { get; set; } = MtpPlatform.GameCube;
+
+        /// <summary>
         /// Contains all of the file entries for this archive.
         /// </summary>
         public ManagedAnimationEntry[] Entries { get; set; }
@@ -31,9 +34,10 @@ namespace MTPLib
         /// <summary>
         /// Creates a <see cref="MotionPackage"/> given a list of file entries.
         /// </summary>
-        public MotionPackage(ManagedAnimationEntry[] entries)
+        public MotionPackage(ManagedAnimationEntry[] entries, MtpPlatform platform = MtpPlatform.GameCube)
         {
-            Entries = entries;
+            Entries  = entries;
+            Platform = platform;
         }
 
         /// <summary>
@@ -92,72 +96,69 @@ namespace MTPLib
                                                               : new ManagedAnimationEntry(fileName, bytes, null);
             });
 
-            return new MotionPackage(animations.ToArray());
+            return new MotionPackage(animations.ToArray(), properties.Platform);
+        }
+
+        /// <summary>
+        /// Detects the platform from the first u16 of the header, which is always 1.
+        /// </summary>
+        public static MtpPlatform DetectPlatform(ReadOnlySpan<byte> data)
+        {
+            if (data[0] == 0x00 && data[1] == 0x01) return MtpPlatform.GameCube;
+            if (data[0] == 0x01 && data[1] == 0x00) return MtpPlatform.Xbox;
+            throw new InvalidDataException("Not an MTP file.");
         }
 
         /// <summary>
         /// Converts a managed array into a <see cref="MotionPackage"/>
         /// </summary>
         /// <param name="data">An array containing the entire MTP file.</param>
-        public static MotionPackage FromMtp(byte[] data)
-        {
-            fixed (byte* dataPtr = data)
-            {
-                return FromMtp(dataPtr, data.Length);
-            }
-        }
+        public static MotionPackage FromMtp(byte[] data) => FromMtp(new ReadOnlySpan<byte>(data));
 
         /// <summary>
         /// Converts a native array into a <see cref="MotionPackage"/>
         /// </summary>
         /// <param name="data">An array containing the entire MTP file.</param>
         /// <param name="sizeOfData">Size of the provided array.</param>
-        public static MotionPackage FromMtp(byte* data, int sizeOfData)
+        public static MotionPackage FromMtp(byte* data, int sizeOfData) => FromMtp(new ReadOnlySpan<byte>(data, sizeOfData));
+
+        public static MotionPackage FromMtp(ReadOnlySpan<byte> data)
         {
-            var entries       = new List<ManagedAnimationEntry>();
+            var platform = DetectPlatform(data);
+            bool bigEndian = platform.IsBigEndian();
+            var header = MotionPackageHeader.Read(data, bigEndian);
 
-            using (var stream = new UnmanagedMemoryStream(data, sizeOfData))
-            using (var streamReader = new BufferedStreamReader<UnmanagedMemoryStream>(stream, 8192))
+            var entries = new ManagedAnimationEntry[header.NumberOfFiles];
+            for (int x = 0; x < entries.Length; x++)
             {
-                streamReader.ReadBigEndianStruct(out MotionPackageHeader header);
-                streamReader.Seek(header.EntryOffset, SeekOrigin.Begin);
-
-                for (int x = 0; x < header.NumberOfFiles; x++)
-                {
-                    streamReader.ReadBigEndianStruct(out AnimationEntry animationEntry);
-                    entries.Add(ManagedAnimationEntry.FromAnimationEntry(data, animationEntry));
-                }
-
-                return new MotionPackage(entries.ToArray());
+                var animationEntry = AnimationEntry.Read(data, header.EntryOffset + x * AnimationEntry.Size, bigEndian);
+                entries[x] = ManagedAnimationEntry.FromAnimationEntry(data, animationEntry, platform);
             }
+
+            return new MotionPackage(entries, platform);
         }
 
         /// <summary>
         /// Converts a <see cref="MotionPackage"/> into a native .MTP file.
         /// </summary>
-        public byte[] ToMtp()
+        public byte[] ToMtp() => ToMtp(Platform);
+
+        /// <summary>
+        /// Converts a <see cref="MotionPackage"/> into a native .MTP file for the given platform.
+        /// </summary>
+        public byte[] ToMtp(MtpPlatform platform)
         {
+            bool bigEndian = platform.IsBigEndian();
             var bytes = new List<byte>(1000000);
 
-            var header = Header;
-            header.ReverseEndian();
-
             // Write header
-            var headerBytes = new byte[sizeof(MotionPackageHeader)];
-            fixed (byte* headerPtr = headerBytes)
-            {
-                *(MotionPackageHeader*)headerPtr = header;
-            }
+            var headerBytes = new byte[MotionPackageHeader.Size];
+            MotionPackageHeader.FromPackage(this, platform).Write(headerBytes, bigEndian);
             bytes.AddRange(headerBytes);
 
             // Write entries
-            var dummyAnimationEntry = new AnimationEntry();
-            var dummyAnimationEntryBytes = new byte[sizeof(AnimationEntry)];
-            fixed (byte* daePtr = dummyAnimationEntryBytes)
-            {
-                *(AnimationEntry*)daePtr = dummyAnimationEntry;
-            }
-             int[] entryOffsets = Entries.Select(x => AddRange(bytes, dummyAnimationEntryBytes)).ToArray();
+            var dummyAnimationEntryBytes = new byte[AnimationEntry.Size];
+            int[] entryOffsets = Entries.Select(x => AddRange(bytes, dummyAnimationEntryBytes)).ToArray();
 
             // Write file names.
             int[] fileNameOffsets = Entries.Select(x =>
@@ -179,46 +180,22 @@ namespace MTPLib
             for (int x = 0; x < Entries.Length; x++)
             {
                 var tuples = Entries[x].Tuples;
-                if (tuples != null && tuples.Length > 0)
-                {
-                    int structSize = sizeof(PropertyTuple);
-                    int totalSize = checked(structSize * tuples.Length);
-                    var buffer = new byte[totalSize];
-
-                    fixed (byte* bufferPtr = buffer)
-                    {
-                        PropertyTuple* dest = (PropertyTuple*)bufferPtr;
-                        for (int i = 0; i < tuples.Length; i++)
-                        {
-                            var t = tuples[i];
-                            t.ReverseEndian();
-                            dest[i] = t;
-                        }
-                    }
-
-                    filePropertyOffsets[x] = AddRange(bytes, buffer);
-                }
-                else
-                {
-                    filePropertyOffsets[x] = 0;
-                }
+                filePropertyOffsets[x] = tuples != null && tuples.Length > 0
+                    ? AddRange(bytes, PropertyTupleCodec.Write(tuples, bigEndian))
+                    : 0;
             }
 
             // Fix Offsets
             var byteArray = bytes.ToArray();
-            fixed (byte* byteArrayPtr = byteArray)
+            for (int x = 0; x < Entries.Length; x++)
             {
-                for (int x = 0; x < Entries.Length; x++)
+                var entry = new AnimationEntry
                 {
-                    ref var entry = ref Unsafe.AsRef<AnimationEntry>(byteArrayPtr + entryOffsets[x]);
-                    fileNameOffsets[x] = Endian.Reverse(fileNameOffsets[x]);
-                    fileDataOffsets[x] = Endian.Reverse(fileDataOffsets[x]);
-                    filePropertyOffsets[x] = Endian.Reverse(filePropertyOffsets[x]);
-
-                    entry.FileNamePtr = fileNameOffsets[x];
-                    entry.FileDataPtr = fileDataOffsets[x];
-                    entry.PropertyTuplePtr = filePropertyOffsets[x];
-                }
+                    FileNamePtr      = fileNameOffsets[x],
+                    FileDataPtr      = fileDataOffsets[x],
+                    PropertyTuplePtr = filePropertyOffsets[x]
+                };
+                entry.Write(byteArray, entryOffsets[x], bigEndian);
             }
 
             return byteArray;
@@ -235,7 +212,7 @@ namespace MTPLib
         }
 
         /* Implemented by R# */
-        protected bool Equals(MotionPackage other) => Entries.SequenceEqual(other.Entries);
+        protected bool Equals(MotionPackage other) => Platform == other.Platform && Entries.SequenceEqual(other.Entries);
 
         public override bool Equals(object obj)
         {

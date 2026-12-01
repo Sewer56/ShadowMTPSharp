@@ -14,17 +14,24 @@ namespace MTPConsole
             Console.WriteLine("MTPConsole v1.1.0");
             if (args.Length > 0)
             {
-                foreach (var arg in args)
+                MtpPlatform? platform = null;
+                for (int x = 0; x < args.Length; x++)
                 {
-                    var fullPath = Path.GetFullPath(arg);
+                    if (args[x] == "--platform" && x + 1 < args.Length)
+                    {
+                        platform = args[++x].ToLower() == "xbox" ? MtpPlatform.Xbox : MtpPlatform.GameCube;
+                        continue;
+                    }
+
+                    var fullPath = Path.GetFullPath(args[x]);
 
                     if (IsMtp(fullPath))
                         ExtractMtp(fullPath);
                     else if (IsDirectory(fullPath))
-                        BuildMtp(fullPath);
+                        BuildMtp(fullPath, platform);
                 }
             } else {
-                Console.WriteLine("Usage: MTPConsole.exe <paths to files to extract or directories to pack>");
+                Console.WriteLine("Usage: MTPConsole.exe [--platform gc|xbox] <paths to files to extract or directories to pack>");
                 Console.WriteLine("Example: MTPConsole.exe BkChaos.mtp BkLarva.mtp");
                 Console.WriteLine("\nRunning with no arguments registers the .mtp extension to allow double-clicking .mtp files for extraction");
 
@@ -49,16 +56,17 @@ namespace MTPConsole
             var package = MotionPackage.FromMtp(File.ReadAllBytes(fullPath));
             package.ToDirectory(outputDirectory);
 
-            Console.WriteLine($"Extracted MTP To: {outputDirectory}");
+            Console.WriteLine($"Extracted {package.Platform} MTP To: {outputDirectory}");
         }
 
-        private static void BuildMtp(string fullPath)
+        private static void BuildMtp(string fullPath, MtpPlatform? platform)
         {
             var motionPackage = MotionPackage.FromDirectory(fullPath);
             var filePath      = Path.Combine(Path.GetDirectoryName(fullPath), $"{Path.GetFileNameWithoutExtension(fullPath)}.{MtpExtension}");
+            var outPlatform   = platform ?? motionPackage.Platform;
 
-            File.WriteAllBytes(filePath, motionPackage.ToMtp());
-            Console.WriteLine($"Written MTP To: {filePath}");
+            File.WriteAllBytes(filePath, motionPackage.ToMtp(outPlatform));
+            Console.WriteLine($"Written {outPlatform} MTP To: {filePath}");
         }
 
         /* Utility */

@@ -20,8 +20,11 @@ For an example/sample of using the library, see the `MTPConsole` project.
 To use the sample application, simply run it as such:
 
 ```csharp
-MTPConsole.exe <list of space separated files or directories>
+MTPConsole.exe [--platform gc|xbox] <list of space separated files or directories>
 ```
+
+GameCube and Xbox MTPs are both supported, and autowrite their type on unpack.
+`.MTN` files are not converted between platforms.
 
 Example:
 ```csharp
@@ -31,3 +34,11 @@ MTPConsole.exe BkChaos.mtp "BkLarva"
 Would perform the following.
 - Extract `BkChaos.mtp` to directory `BkChaos`. 
 - Pack directory `BkLarva` into `BkLarva.MTP`.
+
+## GameCube vs Xbox
+
+Xbox MTPs have the same layout as GameCube but in little endian
+
+- If 0x04 of the MTP is 0 its Xbox, 1 is GC. (Note: MTNs have the same identifier at 0x01)
+- Props on Xbox are full 32 bit vs GC having two 16 bit entries per prop
+- Interestingly the game has both endian format parsers so you can use Xbox MTPs on GC and vice versa. Just keep the MTN endianess matching to ensure it works.

@@ -13,6 +13,11 @@ namespace MTPLib
         private static SystemTextJsonSerializer _serializer = new SystemTextJsonSerializer(new JsonSerializerOptions() { WriteIndented = true });
 
         /// <summary>
+        /// Platform the package was extracted from.
+        /// </summary>
+        public MtpPlatform Platform { get; set; }
+
+        /// <summary>
         /// Listing of all the files and their properties.
         /// </summary>
         public Dictionary<string, PropertyTuple[]> Files { get; set; } = new Dictionary<string, PropertyTuple[]>();
@@ -27,6 +32,7 @@ namespace MTPLib
         /// </summary>
         public MotionPackageAnimationProperties(MotionPackage package)
         {
+            Platform = package.Platform;
             foreach (var entry in package.Entries)
             {
                 if (entry.Tuples != null)
