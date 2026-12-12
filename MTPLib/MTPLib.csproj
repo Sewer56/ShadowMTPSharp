@@ -36,7 +36,7 @@
 
   <ItemGroup>
     <PackageReference Include="Reloaded.Memory" Version="9.4.3" />
-    <PackageReference Include="System.Text.Json" Version="10.0.15" />
+    <PackageReference Include="System.Text.Json" Version="10.0.16" />
     <PackageReference Include="System.Memory" Version="4.6.3" />
     <PackageReference Include="System.Text.Encoding.CodePages" Version="10.0.15" />
   </ItemGroup>
